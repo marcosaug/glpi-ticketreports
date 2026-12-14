@@ -26,7 +26,7 @@
             const labels = Object.keys(chartData.timeline);
             c1.setOption({
                 animation: false,
-                tooltip: { trigger: 'axis' },
+                tooltip: { trigger: 'axis', renderMode: 'richText' },
                 legend: { data: ['Abertos', 'Solucionados'], bottom: 0 },
                 grid: { top: 20, left: 45, right: 20, bottom: 35 },
                 xAxis: { type: 'category', data: labels },
@@ -62,7 +62,7 @@
             });
             c2.setOption({
                 animation: false,
-                tooltip: { trigger: 'item' },
+                tooltip: { trigger: 'item', renderMode: 'richText' },
                 legend: { orient: 'horizontal', bottom: 0, textStyle: { fontSize: 11 } },
                 series: [{
                     type: 'pie',
@@ -83,7 +83,7 @@
             const catVals = catKeys.map(function (k) { return chartData.category[k]; });
             c3.setOption({
                 animation: false,
-                tooltip: { trigger: 'axis' },
+                tooltip: { trigger: 'axis', renderMode: 'richText' },
                 grid: { top: 10, left: 160, right: 30, bottom: 25 },
                 xAxis: { type: 'value' },
                 yAxis: {
@@ -109,7 +109,7 @@
             const entVals = entKeys.map(function (k) { return chartData.entity[k]; });
             c4.setOption({
                 animation: false,
-                tooltip: { trigger: 'axis' },
+                tooltip: { trigger: 'axis', renderMode: 'richText' },
                 grid: { top: 20, left: 45, right: 15, bottom: 55 },
                 xAxis: {
                     type: 'category',
@@ -135,76 +135,77 @@
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', renderAllCharts);
-    } else {
+    function bindInteractions() {
+        document.querySelectorAll('.js-table-search').forEach(function (input) {
+            let timer = null;
+
+            input.addEventListener('input', function () {
+                const self = this;
+                clearTimeout(timer);
+
+                timer = setTimeout(function () {
+                    const term = self.value.toLowerCase().trim();
+                    const table = document.querySelector(self.getAttribute('data-target'));
+                    if (!table) return;
+
+                 const rows = table.querySelectorAll('tbody tr');
+                 let shownCount = 0;
+                 for (let i = 0; i < rows.length; i++) {
+                     const tr = rows[i];
+                     const isExtra = tr.classList.contains('extra-print-row');
+
+                     if (term === '') {
+                         tr.style.removeProperty('display');
+                         tr.classList.remove('print-hide-filtered');
+                         if (isExtra) {
+                             tr.classList.add('d-none');
+                         }
+                         continue;
+                     }
+
+                     if (!tr.dataset.searchText) {
+                         tr.dataset.searchText = (tr.textContent || '').toLowerCase();
+                     }
+
+                     if (tr.dataset.searchText.indexOf(term) !== -1) {
+                         tr.classList.remove('print-hide-filtered');
+                         if (shownCount < 100) {
+                             tr.classList.remove('d-none');
+                             tr.style.removeProperty('display');
+                             shownCount++;
+                         } else {
+                             tr.classList.add('d-none');
+                             tr.style.removeProperty('display');
+                         }
+                     } else {
+                         tr.style.setProperty('display', 'none', 'important');
+                         tr.classList.add('print-hide-filtered');
+                     }
+                 }
+
+                }, 150);
+            });
+        });
+
+        document.querySelectorAll('.js-export-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const orig = this.innerHTML;
+                this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Gerando...';
+                const self = this;
+                setTimeout(function () { self.innerHTML = orig; }, 3000);
+            });
+        });
+    }
+
+    function init() {
         renderAllCharts();
+        bindInteractions();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
     }
 })();
-    document.querySelectorAll('.js-table-search').forEach(function (input) {
-        input.addEventListener('input', function () {
-            const term = this.value.toLowerCase().trim();
-            const table = document.querySelector(this.getAttribute('data-target'));
-            if (!table) return;
-            table.querySelectorAll('tbody tr').forEach(function (tr) {
-                if (tr.classList.contains('extra-print-row') && term === '') {
-                    tr.classList.add('d-none');
-                    return;
-                }
-                const match = tr.textContent.toLowerCase().indexOf(term) !== -1;
-                tr.style.display = match ? '' : 'none';
-                if (match && term !== '') {
-                    tr.classList.remove('d-none');
-                }
-            });
-        });
-    });
-
-    document.querySelectorAll('.js-export-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const orig = this.innerHTML;
-            this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Gerando...';
-            const self = this;
-            setTimeout(function () { self.innerHTML = orig; }, 3000);
-        });
-        document.querySelectorAll('.js-table-search').forEach(function (input) {
-        input.addEventListener('input', function () {
-            const term = this.value.toLowerCase().trim();
-            const table = document.querySelector(this.getAttribute('data-target'));
-            if (!table) return;
-
-            table.querySelectorAll('tbody tr').forEach(function (tr) {
-                const isExtra = tr.classList.contains('extra-print-row');
-
-                if (term === '') {
-                    tr.style.removeProperty('display');
-                    tr.classList.remove('print-hide-filtered');
-                    if (isExtra) {
-                        tr.classList.add('d-none');
-                    }
-                    return;
-                }
-
-                const match = tr.textContent.toLowerCase().indexOf(term) !== -1;
-                if (match) {
-                    tr.classList.remove('d-none', 'print-hide-filtered');
-                    tr.style.removeProperty('display');
-                } else {
-                    tr.style.setProperty('display', 'none', 'important');
-                    tr.classList.add('print-hide-filtered');
-                }
-            });
-        });
-    });
-
-    document.querySelectorAll('.js-export-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const orig = this.innerHTML;
-            this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Gerando...';
-            const self = this;
-            setTimeout(function () { self.innerHTML = orig; }, 3000);
-        });
-    });
-
-    });
 

@@ -40,14 +40,13 @@ class PluginTicketreportsReport extends CommonGLPI {
         }
 
         $entIds = is_array($filters['entities_id'] ?? null) ? $filters['entities_id'] : [];
-        if (!empty($entIds)){
+        if (!empty($entIds)) {
             if (!empty($filters['exclude_entities'])) {
                 $where[] = ['NOT' => ['glpi_tickets.entities_id' => $entIds]];
             } else {
                 $where['glpi_tickets.entities_id'] = $entIds;
             }
         }
-
 
         $status = (int)($filters['status'] ?? 0);
         if ($status !== 0) {
@@ -88,7 +87,6 @@ class PluginTicketreportsReport extends CommonGLPI {
 
         return $where;
     }
-
     public static function getDashboardData(array $filters): array {
         global $DB;
 
@@ -100,6 +98,7 @@ class PluginTicketreportsReport extends CommonGLPI {
                 'glpi_tickets.name AS title',
                 'glpi_tickets.date AS open_date',
                 'glpi_tickets.solvedate AS solve_date',
+                'glpi_tickets.closedate AS close_date',
                 'glpi_tickets.time_to_resolve AS due_date',
                 'glpi_tickets.waiting_duration',
                 'glpi_tickets.status',
@@ -151,16 +150,17 @@ class PluginTicketreportsReport extends CommonGLPI {
         foreach ($iterator as $row) {
             $total++;
 
-            $statusInt = (int)$row['status'];
-            $isSolved  = in_array($statusInt, [Ticket::SOLVED, Ticket::CLOSED], true);
-            $waitSec   = (int)($row['waiting_duration'] ?? 0);
-            $netHours  = 0.0;
+            $statusInt    = (int)$row['status'];
+            $isSolved     = in_array($statusInt, [Ticket::SOLVED, Ticket::CLOSED], true);
+            $waitSec      = (int)($row['waiting_duration'] ?? 0);
+            $netHours     = 0.0;
+            $effectiveSol = !empty($row['solve_date']) ? (string)$row['solve_date'] : (!empty($row['close_date']) ? (string)$row['close_date'] : '');
 
             if ($isSolved) {
                 $solved++;
-                if (!empty($row['solve_date'])) {
+                if ($effectiveSol !== '') {
                     $openTs    = strtotime((string)$row['open_date']);
-                    $solveTs   = strtotime((string)$row['solve_date']);
+                    $solveTs   = strtotime($effectiveSol);
                     $diffSolve = $solveTs - $openTs;
                     if ($diffSolve === abs($diffSolve)) {
                         $totalSolveSec    += $diffSolve;
@@ -178,7 +178,7 @@ class PluginTicketreportsReport extends CommonGLPI {
 
             if (!empty($row['due_date'])) {
                 $slaTotal++;
-                $compDate = !empty($row['solve_date']) ? (string)$row['solve_date'] : date('Y-m-d H:i:s');
+                $compDate = $effectiveSol !== '' ? $effectiveSol : date('Y-m-d H:i:s');
                 $dueTs    = strtotime((string)$row['due_date']);
                 $compTs   = strtotime($compDate);
                 $diffSla  = $dueTs - $compTs;
@@ -202,15 +202,14 @@ class PluginTicketreportsReport extends CommonGLPI {
             }
             $byMonth[$ym]['opened']++;
 
-            if ($isSolved && !empty($row['solve_date'])) {
-                $solveYm = substr((string)$row['solve_date'], 0, 7);
+            if ($isSolved && $effectiveSol !== '') {
+                $solveYm = substr($effectiveSol, 0, 7);
                 if (!isset($byMonth[$solveYm])) {
                     $byMonth[$solveYm] = ['opened' => 0, 'solved' => 0];
                 }
                 $byMonth[$solveYm]['solved']++;
             }
         }
-
         arsort($byCategory);
         arsort($byEntity);
         ksort($byMonth);
@@ -295,7 +294,7 @@ class PluginTicketreportsReport extends CommonGLPI {
             "SUM(CASE WHEN `glpi_tickets`.`status` IN ({$solvedStatus}, {$closedStatus}) THEN 1 ELSE 0 END) AS `solved_tickets`"
         );
         $avgExpr = new QueryExpression(
-            'AVG(CASE WHEN `glpi_tickets`.`solvedate` IS NOT NULL THEN GREATEST(0, TIMESTAMPDIFF(SECOND, `glpi_tickets`.`date`, `glpi_tickets`.`solvedate`) - COALESCE(`glpi_tickets`.`waiting_duration`, 0)) ELSE NULL END) AS `avg_seconds`'
+            'AVG(CASE WHEN COALESCE(`glpi_tickets`.`solvedate`, `glpi_tickets`.`closedate`) IS NOT NULL THEN GREATEST(0, TIMESTAMPDIFF(SECOND, `glpi_tickets`.`date`, COALESCE(`glpi_tickets`.`solvedate`, `glpi_tickets`.`closedate`)) - COALESCE(`glpi_tickets`.`waiting_duration`, 0)) ELSE NULL END) AS `avg_seconds`'
         );
 
         $criteria = [

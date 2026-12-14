@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-define('PLUGIN_TICKETREPORTS_VERSION', '1.1.0');
+define('PLUGIN_TICKETREPORTS_VERSION', '1.1.1');
 define('PLUGIN_TICKETREPORTS_MIN_GLPI', '10.0.0');
 
 function plugin_init_ticketreports(): void {

@@ -11,10 +11,16 @@ $parseDate = static function (?string $input, string $default): string {
         return $default;
     }
     if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $input, $m)) {
-        return "{$m[3]}-{$m[2]}-{$m[1]}";
+        if (checkdate((int)$m[2], (int)$m[1], (int)$m[3])) {
+            return "{$m[3]}-{$m[2]}-{$m[1]}";
+        }
+        return $default;
     }
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $input)) {
-        return $input;
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $input, $m)) {
+        if (checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            return $input;
+        }
+        return $default;
     }
     return $default;
 };
@@ -95,7 +101,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'ods') {
     while (ob_get_level() !== 0) {
         ob_end_clean();
     }
-    include_once('../inc/exporter.class.php');
+    include_once(Plugin::getPhpDir('ticketreports') . '/inc/exporter.class.php');
     PluginTicketreportsExporter::exportToOds($tickets);
 }
 
@@ -110,8 +116,8 @@ echo Html::script('plugins/ticketreports/js/charts.js');
 $safeJson = htmlspecialchars(json_encode($data['charts']), ENT_QUOTES, 'UTF-8');
 echo "<div id='ticketreports-chart-data' data-charts='{$safeJson}' style='display:none;'></div>";
 
-include('../inc/view_filters.php');
-include('../inc/view_dashboard.php');
+include(Plugin::getPhpDir('ticketreports') . '/inc/view_filters.php');
+include(Plugin::getPhpDir('ticketreports') . '/inc/view_dashboard.php');
 
 Html::footer();
 
